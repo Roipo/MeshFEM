@@ -71,11 +71,11 @@ struct VariableMaterial {
     virtual void getETensorDerivative(size_t p, ETensor &d) const = 0;
     virtual void getTensor(ETensor &tensor) const = 0;
 
-    static const std::vector<Bounds::Bound> &upperBounds() { return _Mat<_N>::g_bounds.upper(); }
-    static const std::vector<Bounds::Bound> &lowerBounds() { return _Mat<_N>::g_bounds.lower(); }
+    static const std::vector<Bounds::Bound> &upperBounds() { return _Mat<_N>::bounds().upper(); }
+    static const std::vector<Bounds::Bound> &lowerBounds() { return _Mat<_N>::bounds().lower(); }
 
-    static void setUpperBounds(const std::vector<Bounds::Bound> &u) { _Mat<_N>::g_bounds.setUpper(u); }
-    static void setLowerBounds(const std::vector<Bounds::Bound> &l) { _Mat<_N>::g_bounds.setLower(l); }
+    static void setUpperBounds(const std::vector<Bounds::Bound> &u) { _Mat<_N>::bounds().setUpper(u); }
+    static void setLowerBounds(const std::vector<Bounds::Bound> &l) { _Mat<_N>::bounds().setLower(l); }
 
     static void setBoundsFromFile(const std::string &path) {
         std::ifstream is(path);
@@ -88,11 +88,11 @@ struct VariableMaterial {
     }
 
     static void setBoundsFromJson(const nlohmann::json &config) {
-        _Mat<_N>::g_bounds.setFromJson(config);
+        _Mat<_N>::bounds().setFromJson(config);
         // Validate bounds.
         std::runtime_error indexError("Bounds variable index out-of-bounds.");
-        for (const auto &b : _Mat<_N>::g_bounds.lower()) if (b.var >= numVars) throw indexError;
-        for (const auto &b : _Mat<_N>::g_bounds.upper()) if (b.var >= numVars) throw indexError;
+        for (const auto &b : _Mat<_N>::bounds().lower()) if (b.var >= numVars) throw indexError;
+        for (const auto &b : _Mat<_N>::bounds().upper()) if (b.var >= numVars) throw indexError;
     }
 
     virtual ~VariableMaterial() { }
@@ -257,7 +257,7 @@ struct Isotropic : public VariableMaterial<_N, Isotropic, 2> {
     };
 private:
     friend Base;
-    static MESHFEM_EXPORT_DATA IsotropicBounds g_bounds;
+    static MESHFEM_EXPORT IsotropicBounds &bounds();
 };
 
 
@@ -292,15 +292,15 @@ struct Orthotropic : public VariableMaterial<_N, Orthotropic, nOrthotropicVars(_
             //        small--this minimum should be set based on homogenization results
             //        Poisson ratios can't be less than -1, and for robustness we
             //        limit them to -0.75
-            if (_N == 3) Base::setUpperBounds({ Bound(3, 0.45), Bound(4, 0.45), Bound(5, 0.45) });
-            else         Base::setUpperBounds({ Bound(0,  384), Bound(1,  384), Bound(2, 0.45), Bound(3, 102) });
+            if (_N == 3) Bounds::setUpper({ Bound(3, 0.45), Bound(4, 0.45), Bound(5, 0.45) });
+            else         Bounds::setUpper({ Bound(0,  384), Bound(1,  384), Bound(2, 0.45), Bound(3, 102) });
             if (_N == 3) {
-                Base::setLowerBounds({ Bound(0,  0.01), Bound(1,  0.01), Bound(2,  0.01),
-                                       Bound(3, -0.75), Bound(4, -0.75), Bound(5, -0.75),
-                                       Bound(6,  0.01), Bound(7,  0.01), Bound(8,  0.01) });
+                Bounds::setLower({ Bound(0,  0.01), Bound(1,  0.01), Bound(2,  0.01),
+                                   Bound(3, -0.75), Bound(4, -0.75), Bound(5, -0.75),
+                                   Bound(6,  0.01), Bound(7,  0.01), Bound(8,  0.01) });
             }
-            else Base::setLowerBounds({ Bound(0,  18), Bound(1,  18),
-                                        Bound(2, 0.0), Bound(3,  2) });
+            else Bounds::setLower({ Bound(0,  18), Bound(1,  18),
+                                    Bound(2, 0.0), Bound(3,  2) });
         }
     };
 
@@ -392,7 +392,7 @@ struct Orthotropic : public VariableMaterial<_N, Orthotropic, nOrthotropicVars(_
     };
 private:
     friend Base;
-    static MESHFEM_EXPORT_DATA OrthotropicBounds g_bounds;
+    static MESHFEM_EXPORT OrthotropicBounds &bounds();
 };
 
 
@@ -451,14 +451,6 @@ struct MESHFEM_EXPORT Constant {
 private:
     ETensor m_E;
 };
-
-// Declare specializations so clients use the shared definitions in Materials.cc.
-// Unlike explicit instantiations, these are excluded from whole-class instantiation.
-template<> MESHFEM_EXPORT_DATA Isotropic<2>::IsotropicBounds Isotropic<2>::g_bounds;
-template<> MESHFEM_EXPORT_DATA Isotropic<3>::IsotropicBounds Isotropic<3>::g_bounds;
-
-template<> MESHFEM_EXPORT_DATA Orthotropic<2>::OrthotropicBounds Orthotropic<2>::g_bounds;
-template<> MESHFEM_EXPORT_DATA Orthotropic<3>::OrthotropicBounds Orthotropic<3>::g_bounds;
 
 } // Materials
 
